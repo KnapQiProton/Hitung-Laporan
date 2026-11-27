@@ -4,6 +4,13 @@ Aplikasi ini dibuat khusus untuk mempermudah pembuatan laporan keuangan bulanan 
 
 ---
 
+## 🌐 Akses Langsung Online (GitHub Pages)
+
+Aplikasi ini dapat diakses langsung secara online tanpa install apapun melalui browser:
+👉 **[https://knapqiproton.github.io/Hitung-Laporan/](https://knapqiproton.github.io/Hitung-Laporan/)**
+
+---
+
 ## 🌟 Fitur Utama
 
 1. **Input Sangat Mudah & Cepat**:
