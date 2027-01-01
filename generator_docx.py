@@ -79,6 +79,11 @@ def generate_report_docx(data, output_filepath=None):
     bulan_kemarin = data.get("bulanKemarin", "juni")
     saldo_kemarin = int(data.get("saldoKemarin", -166000))
     saldo_masuk = int(data.get("saldoMasuk", 1600000))
+    # Pemasukan tambahan opsional: hanya dihitung/ditampilkan bila aktif
+    pemasukan_tambahan_aktif = bool(data.get("pemasukanTambahanAktif", False))
+    pemasukan_tambahan = data.get("pemasukanTambahan", []) if pemasukan_tambahan_aktif else []
+    if not isinstance(pemasukan_tambahan, list):
+        pemasukan_tambahan = []
     pengeluaran = data.get("pengeluaran", [])
     
     jabatan_kiri = data.get("jabatanKiri", "ketua")
@@ -123,9 +128,13 @@ def generate_report_docx(data, output_filepath=None):
     t1 = doc.add_table(rows=0, cols=4)
     t1.alignment = WD_TABLE_ALIGNMENT.LEFT
     
-    total_pemasukan = saldo_kemarin + saldo_masuk
+    total_pemasukan_tambahan = sum(int(item.get("nominal", 0) or 0) for item in pemasukan_tambahan)
+    total_pemasukan = saldo_kemarin + saldo_masuk + total_pemasukan_tambahan
     add_table_row(t1, col_widths, f"Sisa Saldo Bulan {bulan_kemarin} {tahun}", "=", "Rp.", format_rupiah(saldo_kemarin), underline=False, bold=False, font_name=font_name)
-    add_table_row(t1, col_widths, f"Saldo Masuk Bulan {bulan_sekarang}", "=", "Rp.", format_rupiah(saldo_masuk), underline=True, bold=False, font_name=font_name)
+    add_table_row(t1, col_widths, f"Saldo Masuk Bulan {bulan_sekarang}", "=", "Rp.", format_rupiah(saldo_masuk), underline=len(pemasukan_tambahan) == 0, bold=False, font_name=font_name)
+    for idx, item in enumerate(pemasukan_tambahan):
+        is_last_tambahan = (idx == len(pemasukan_tambahan) - 1)
+        add_table_row(t1, col_widths, item.get("nama", "") or "Pemasukan Tambahan", "=", "Rp.", format_rupiah(int(item.get("nominal", 0) or 0)), underline=is_last_tambahan, bold=False, font_name=font_name)
     add_table_row(t1, col_widths, "Total", "=", "Rp.", format_rupiah(total_pemasukan), underline=False, bold=True, font_name=font_name)
 
     # Spacing antar tabel

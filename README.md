@@ -17,12 +17,13 @@ Aplikasi ini dapat diakses langsung secara online tanpa install apapun melalui b
    - Pilihan bulan & tahun laporan.
    - Sisa saldo bulan kemarin (bisa bernilai minus `-` jika kas tekor).
    - Saldo masuk bulan berjalan.
+   - Pemasukan tambahan opsional di bawah Saldo Masuk (bisa ditambah atau tidak, contoh: "Saldo Dari Bantuan Pengurus"; bisa lebih dari satu baris).
    - Daftar pengeluaran dinamis (bisa tambah/hapus baris sesuka hati).
    - Format rupiah otomatis (ketik angka biasa, langsung berubah rapi menjadi `Rp. 1.600.000`).
    - Tekan **Enter** di kolom nominal untuk langsung menambah baris baru.
 
 2. **Kalkulasi Otomatis 100% Akurat**:
-   - **Total Pemasukan** = `Sisa Saldo Bulan Kemarin + Saldo Masuk Bulan Ini`
+   - **Total Pemasukan** = `Sisa Saldo Bulan Kemarin + Saldo Masuk Bulan Ini + Pemasukan Tambahan (jika diaktifkan)`
    - **Total Pengeluaran** = Jumlah semua pos pengeluaran
    - **Sisa Saldo Akhir** = `Total Pemasukan - Total Pengeluaran`
 

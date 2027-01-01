@@ -96,6 +96,25 @@ class LaporanApp(tk.Tk):
         self.lbl_total_masuk = ttk.Label(f_saldo, text="Total Pemasukan: Rp. 1.434.000", font=("Arial", 9, "bold"), foreground="#2563eb")
         self.lbl_total_masuk.grid(row=0, column=4, sticky=tk.W, padx=(25, 5), pady=4)
 
+        # Pemasukan tambahan opsional (boleh diadd atau tidak)
+        self.var_tambahan_aktif = tk.BooleanVar(value=False)
+        self.var_tambahan_nama = tk.StringVar(value="Saldo Dari Bantuan Pengurus")
+        self.var_tambahan_nominal = tk.StringVar(value="0")
+        ttk.Checkbutton(
+            f_saldo, text="Tambah Pemasukan Tambahan (Opsional):",
+            variable=self.var_tambahan_aktif, command=self.update_hitung,
+        ).grid(row=1, column=0, columnspan=2, sticky=tk.W, padx=5, pady=4)
+        ent_tambahan_nama = ttk.Entry(f_saldo, textvariable=self.var_tambahan_nama, width=32)
+        ent_tambahan_nama.grid(row=1, column=2, sticky=tk.W, padx=5, pady=4)
+        ent_tambahan_nama.bind("<KeyRelease>", lambda e: self.update_hitung())
+        ent_tambahan_nominal = ttk.Entry(f_saldo, textvariable=self.var_tambahan_nominal, width=18)
+        ent_tambahan_nominal.grid(row=1, column=3, sticky=tk.W, padx=5, pady=4)
+        ent_tambahan_nominal.bind("<KeyRelease>", lambda e: self.update_hitung())
+        ttk.Label(
+            f_saldo,
+            text="Contoh: Saldo Dari Bantuan Pengurus. Jika tidak dicentang, tambahan tidak dihitung & tidak muncul di laporan.",
+        ).grid(row=2, column=0, columnspan=5, sticky=tk.W, padx=5, pady=2)
+
         # SECTION 3: Daftar Pengeluaran
         f_pengeluaran = ttk.LabelFrame(container, text=" 3. Daftar Pengeluaran ", padding=10)
         f_pengeluaran.pack(fill=tk.BOTH, expand=True, pady=(0, 10))
@@ -240,7 +259,13 @@ class LaporanApp(tk.Tk):
             sm = int(self.var_saldo_masuk.get().replace(".", "").strip() or 0)
         except:
             sm = 0
-        tot_masuk = sk + sm
+        tambahan = 0
+        if self.var_tambahan_aktif.get():
+            try:
+                tambahan = int(self.var_tambahan_nominal.get().replace(".", "").replace(",", "").strip() or 0)
+            except:
+                tambahan = 0
+        tot_masuk = sk + sm + tambahan
         self.lbl_total_masuk.config(text=f"Total Pemasukan: Rp. {format_rupiah(tot_masuk)}")
 
         tot_keluar = sum(item["nominal"] for item in self.list_pengeluaran)
@@ -259,6 +284,9 @@ class LaporanApp(tk.Tk):
         self.var_bulan_kemarin.set("juni")
         self.var_saldo_kemarin.set("-166000")
         self.var_saldo_masuk.set("1600000")
+        self.var_tambahan_aktif.set(False)
+        self.var_tambahan_nama.set("Saldo Dari Bantuan Pengurus")
+        self.var_tambahan_nominal.set("0")
         self.var_jabatan_kiri.set("ketua")
         self.var_nama_kiri.set("Syarif Hidayat")
         self.var_jabatan_kanan.set("Bendahara")
@@ -283,9 +311,17 @@ class LaporanApp(tk.Tk):
         try:
             sk = int(self.var_saldo_kemarin.get().replace(".", "").strip() or 0)
             sm = int(self.var_saldo_masuk.get().replace(".", "").strip() or 0)
+            tambahan_aktif = bool(self.var_tambahan_aktif.get())
+            tambahan_nominal = 0
+            if tambahan_aktif:
+                tambahan_nominal = int(self.var_tambahan_nominal.get().replace(".", "").replace(",", "").strip() or 0)
         except ValueError:
-            messagebox.showerror("Error", "Saldo kemarin atau saldo masuk harus berupa angka!")
+            messagebox.showerror("Error", "Saldo kemarin, saldo masuk, atau pemasukan tambahan harus berupa angka!")
             return
+        pemasukan_tambahan = (
+            [{"nama": self.var_tambahan_nama.get() or "Saldo Dari Bantuan Pengurus", "nominal": tambahan_nominal}]
+            if tambahan_aktif else []
+        )
 
         default_name = f"Laporan_Keuangan_{bulan}_{tahun}.docx"
         file_path = filedialog.asksaveasfilename(
@@ -303,6 +339,8 @@ class LaporanApp(tk.Tk):
             "bulanKemarin": self.var_bulan_kemarin.get(),
             "saldoKemarin": sk,
             "saldoMasuk": sm,
+            "pemasukanTambahanAktif": tambahan_aktif,
+            "pemasukanTambahan": pemasukan_tambahan,
             "pengeluaran": self.list_pengeluaran,
             "jabatanKiri": self.var_jabatan_kiri.get(),
             "namaKiri": self.var_nama_kiri.get(),

@@ -293,6 +293,61 @@
       font-weight: 600;
     }
 
+    /* PEMASUKAN TAMBAHAN OPSIONAL (di bawah Saldo Masuk) */
+    .optional-box {
+      border: 1px dashed var(--border-input);
+      border-radius: 8px;
+      padding: 12px;
+      background: var(--stat-bg);
+    }
+
+    .optional-toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .optional-toggle-row label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 0;
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+
+    .optional-toggle-row input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--primary);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .optional-badge {
+      background: var(--primary-light);
+      color: var(--primary);
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    [data-theme="dark"] .optional-badge {
+      background: rgba(37, 99, 235, 0.25);
+      color: #93c5fd;
+    }
+
+    .optional-count {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
     /* EXPENSE LIST TABLE */
     .expense-table {
       width: 100%;
@@ -946,6 +1001,38 @@
           </div>
         </div>
 
+        <!-- PEMASUKAN TAMBAHAN OPSIONAL: boleh diadd atau tidak -->
+        <div class="form-group optional-box" id="wrapperPemasukanTambahan">
+          <div class="optional-toggle-row">
+            <label for="togglePemasukanTambahan">
+              <input type="checkbox" id="togglePemasukanTambahan" onchange="togglePemasukanTambahan()">
+              Tambah Pemasukan Tambahan
+              <span class="optional-badge">Opsional</span>
+            </label>
+            <span class="optional-count" id="countPemasukanTambahan">nonaktif</span>
+          </div>
+          <div class="hint">Boleh ditambah atau tidak. Contoh: <b>Saldo Dari Bantuan Pengurus</b>. Kalau dimatikan, tambahan tidak dihitung dan tidak muncul di laporan.</div>
+
+          <div id="containerPemasukanTambahan" style="display: none; margin-top: 10px;">
+            <table class="expense-table" id="tabelInputPemasukanTambahan">
+              <thead>
+                <tr>
+                  <th style="width: 52%;">Nama Pemasukan Tambahan</th>
+                  <th style="width: 38%; text-align: right;">Nominal (Rp)</th>
+                  <th style="width: 10%; text-align: center;">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="bodyPemasukanTambahan">
+                <!-- Row dinamis -->
+              </tbody>
+            </table>
+
+            <button class="btn btn-secondary btn-sm full-width" onclick="tambahPemasukanTambahan()" style="border-style: dashed;">
+              <span>➕</span> Tambah Pemasukan Tambahan (atau tekan Enter di kolom nominal)
+            </button>
+          </div>
+        </div>
+
         <div class="stat-badge highlight">
           <span class="stat-label">Total Saldo Tersedia (Pemasukan):</span>
           <span class="stat-value" id="displayTotalPemasukan">Rp. 1.434.000</span>
@@ -1078,7 +1165,7 @@
 
             <!-- Section 1: Saldo Awal & Saldo Masuk -->
             <table class="paper-table">
-              <tbody>
+              <tbody id="prevBodyPemasukan">
                 <tr>
                   <td class="col-desc" id="prevRowSaldoKemarinLabel">Sisa Saldo Bulan juni 2026</td>
                   <td class="col-eq">=</td>
@@ -1164,6 +1251,12 @@
       { nama: "10 Dus Tens", nominal: 270000 },
       { nama: "Bu Hamina", nominal: 200000 },
       { nama: "Listrik", nominal: 352000 }
+    ];
+
+    // Pemasukan tambahan opsional (default nonaktif, tidak dihitung/ditampilkan)
+    let pemasukanTambahanAktif = false;
+    let listPemasukanTambahan = [
+      { nama: "Saldo Dari Bantuan Pengurus", nominal: 0 }
     ];
 
     const daftarBulan = [
@@ -1306,7 +1399,12 @@
 
       const saldoKemarin = parseRibuan(document.getElementById("inputSaldoKemarin").value);
       const saldoMasuk = parseRibuan(document.getElementById("inputSaldoMasuk").value);
-      const totalPemasukan = saldoKemarin + saldoMasuk;
+
+      const pemasukanTambahan = pemasukanTambahanAktif
+        ? listPemasukanTambahan.map(p => ({ nama: p.nama || "", nominal: parseInt(p.nominal, 10) || 0 }))
+        : [];
+      const totalPemasukanTambahan = pemasukanTambahan.reduce((sum, p) => sum + p.nominal, 0);
+      const totalPemasukan = saldoKemarin + saldoMasuk + totalPemasukanTambahan;
 
       let totalPengeluaran = 0;
       const items = listPengeluaran.map(p => {
@@ -1330,6 +1428,9 @@
         fontName,
         saldoKemarin,
         saldoMasuk,
+        pemasukanTambahanAktif,
+        pemasukanTambahan,
+        totalPemasukanTambahan,
         totalPemasukan,
         pengeluaran: items,
         totalPengeluaran,
@@ -1414,6 +1515,96 @@
       saveToLocalStorage();
     }
 
+    // ---- Pemasukan Tambahan Opsional ----
+    function escapeAttrTambahan(str) {
+      return String(str ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+    }
+
+    function renderInputPemasukanTambahan() {
+      const container = document.getElementById("containerPemasukanTambahan");
+      const toggle = document.getElementById("togglePemasukanTambahan");
+      const count = document.getElementById("countPemasukanTambahan");
+      const tbody = document.getElementById("bodyPemasukanTambahan");
+      if (!container || !tbody) return;
+
+      if (toggle) toggle.checked = pemasukanTambahanAktif;
+      container.style.display = pemasukanTambahanAktif ? "block" : "none";
+      if (count) {
+        count.textContent = pemasukanTambahanAktif
+          ? `${listPemasukanTambahan.length} item aktif`
+          : "nonaktif";
+      }
+
+      tbody.innerHTML = "";
+      if (listPemasukanTambahan.length === 0) {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td colspan="3" style="color: var(--text-muted); font-size: 0.82rem;">Belum ada pemasukan tambahan. Klik tombol tambah di bawah.</td>`;
+        tbody.appendChild(tr);
+        return;
+      }
+
+      listPemasukanTambahan.forEach((item, index) => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>
+            <input type="text" value="${escapeAttrTambahan(item.nama)}" placeholder="Contoh: Saldo Dari Bantuan Pengurus"
+              id="nama_tambahan_${index}"
+              oninput="listPemasukanTambahan[${index}].nama = this.value; updateAll(); saveToLocalStorage()">
+          </td>
+          <td>
+            <div class="input-money-wrapper">
+              <span class="currency-prefix">Rp.</span>
+              <input type="text" value="${formatRibuan(item.nominal)}" placeholder="0"
+                id="nominal_tambahan_${index}"
+                oninput="handleMoneyInput(this); listPemasukanTambahan[${index}].nominal = parseRibuan(this.value); updateAll(); saveToLocalStorage()"
+                onkeydown="handleTambahanRowEnter(event)">
+            </div>
+          </td>
+          <td style="text-align: center;">
+            <button class="btn-delete-row" title="Hapus baris ini" onclick="hapusPemasukanTambahan(${index})">🗑️</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function togglePemasukanTambahan() {
+      pemasukanTambahanAktif = document.getElementById("togglePemasukanTambahan").checked;
+      if (pemasukanTambahanAktif && listPemasukanTambahan.length === 0) {
+        listPemasukanTambahan = [{ nama: "Saldo Dari Bantuan Pengurus", nominal: 0 }];
+      }
+      renderInputPemasukanTambahan();
+      updateAll();
+      saveToLocalStorage();
+      showToast(pemasukanTambahanAktif ? "Pemasukan tambahan aktif" : "Pemasukan tambahan nonaktif");
+    }
+
+    function tambahPemasukanTambahan() {
+      pemasukanTambahanAktif = true;
+      listPemasukanTambahan.push({ nama: "", nominal: 0 });
+      renderInputPemasukanTambahan();
+      updateAll();
+      saveToLocalStorage();
+      setTimeout(() => {
+        const el = document.getElementById(`nama_tambahan_${listPemasukanTambahan.length - 1}`);
+        if (el) el.focus();
+      }, 50);
+    }
+
+    function hapusPemasukanTambahan(index) {
+      listPemasukanTambahan.splice(index, 1);
+      renderInputPemasukanTambahan();
+      updateAll();
+      saveToLocalStorage();
+    }
+
+    function handleTambahanRowEnter(event) {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        tambahPemasukanTambahan();
+      }
+    }
+
     // Update semua kalkulasi & tampilan preview
     function updateAll() {
       const state = getCurrentState();
@@ -1453,14 +1644,40 @@
       document.getElementById("previewTitle").textContent = `${state.bulanSekarang} ${state.tahun}`;
       document.getElementById("previewSubJudul").textContent = state.subJudul;
 
-      // 2. Section 1: Saldo Awal & Saldo Masuk
-      document.getElementById("prevRowSaldoKemarinLabel").textContent = `Sisa Saldo Bulan ${state.bulanKemarin} ${state.tahun}`;
-      document.getElementById("prevRowSaldoKemarinVal").textContent = formatRibuan(state.saldoKemarin);
+      // 2. Section 1: Saldo Awal, Saldo Masuk & Pemasukan Tambahan (opsional)
+      const prevBodyPemasukan = document.getElementById("prevBodyPemasukan");
+      if (prevBodyPemasukan) {
+        prevBodyPemasukan.innerHTML = "";
 
-      document.getElementById("prevRowSaldoMasukLabel").textContent = `Saldo Masuk Bulan ${state.bulanSekarang}`;
-      document.getElementById("prevRowSaldoMasukVal").textContent = formatRibuan(state.saldoMasuk);
+        const buatBarisPemasukan = (desc, nominal, opts = {}) => {
+          const tr = document.createElement("tr");
+          if (opts.sumLine) tr.className = "sum-line";
+          if (opts.bold) tr.className = "row-bold";
+          const tdDesc = document.createElement("td");
+          tdDesc.className = "col-desc";
+          tdDesc.textContent = desc;
+          const tdEq = document.createElement("td");
+          tdEq.className = "col-eq";
+          tdEq.textContent = opts.bold ? "=" : "=";
+          const tdRp = document.createElement("td");
+          tdRp.className = "col-rp";
+          tdRp.textContent = "Rp.";
+          const tdAmt = document.createElement("td");
+          tdAmt.className = "col-amt";
+          tdAmt.textContent = formatRibuan(nominal);
+          tr.append(tdDesc, tdEq, tdRp, tdAmt);
+          prevBodyPemasukan.appendChild(tr);
+        };
 
-      document.getElementById("prevRowTotalPemasukan").textContent = formatRibuan(state.totalPemasukan);
+        const tambahan = state.pemasukanTambahanAktif && state.pemasukanTambahan ? state.pemasukanTambahan : [];
+
+        buatBarisPemasukan(`Sisa Saldo Bulan ${state.bulanKemarin} ${state.tahun}`, state.saldoKemarin);
+        buatBarisPemasukan(`Saldo Masuk Bulan ${state.bulanSekarang}`, state.saldoMasuk, { sumLine: tambahan.length === 0 });
+        tambahan.forEach((item, index) => {
+          buatBarisPemasukan(item.nama || "Pemasukan Tambahan", item.nominal, { sumLine: index === tambahan.length - 1 });
+        });
+        buatBarisPemasukan("Total", state.totalPemasukan, { bold: true });
+      }
 
       // 3. Section 2: Daftar Pengeluaran
       const prevTable = document.getElementById("prevTablePengeluaran").querySelector("tbody");
@@ -1515,6 +1732,9 @@
       document.getElementById("jabatanKanan").value = "Bendahara";
       document.getElementById("namaKanan").value = "Ahmad Rizal";
 
+      pemasukanTambahanAktif = false;
+      listPemasukanTambahan = [{ nama: "Saldo Dari Bantuan Pengurus", nominal: 0 }];
+
       listPengeluaran = [
         { nama: "Aceng", nominal: 700000 },
         { nama: "Didin", nominal: 150000 },
@@ -1525,6 +1745,7 @@
         { nama: "Listrik", nominal: 352000 }
       ];
 
+      renderInputPemasukanTambahan();
       renderInputPengeluaran();
       updateAll();
       saveToLocalStorage();
@@ -1539,6 +1760,7 @@
         `Siap membuat laporan untuk bulan berikutnya?\n\n` +
         `• Sisa Saldo Akhir bulan ini (${formatRibuan(state.saldoAkhir)}) otomatis akan menjadi Sisa Saldo Bulan Kemarin.\n` +
         `• Sub-judul dan Nama Penandatangan tetap tersimpan.\n` +
+        `• Pemasukan tambahan opsional dinonaktifkan untuk bulan baru.\n` +
         `• Daftar pengeluaran akan dikosongkan untuk input bulan baru.`
       );
 
@@ -1555,11 +1777,14 @@
       document.getElementById("bulanKemarin").value = state.bulanSekarang.toLowerCase();
       document.getElementById("inputSaldoKemarin").value = formatRibuan(state.saldoAkhir);
       document.getElementById("inputSaldoMasuk").value = "0";
+      pemasukanTambahanAktif = false;
+      listPemasukanTambahan = [{ nama: "Saldo Dari Bantuan Pengurus", nominal: 0 }];
 
       listPengeluaran = [
         { nama: "", nominal: 0 }
       ];
 
+      renderInputPemasukanTambahan();
       renderInputPengeluaran();
       updateAll();
       saveToLocalStorage();
@@ -1575,6 +1800,8 @@
         bulanKemarin: document.getElementById("bulanKemarin").value,
         saldoKemarin: document.getElementById("inputSaldoKemarin").value,
         saldoMasuk: document.getElementById("inputSaldoMasuk").value,
+        pemasukanTambahanAktif: pemasukanTambahanAktif,
+        pemasukanTambahan: listPemasukanTambahan,
         fontDocx: document.getElementById("fontDocx").value,
         jabatanKiri: document.getElementById("jabatanKiri").value,
         namaKiri: document.getElementById("namaKiri").value,
@@ -1599,6 +1826,13 @@
           if (data.bulanKemarin) document.getElementById("bulanKemarin").value = data.bulanKemarin;
           if (data.saldoKemarin !== undefined) document.getElementById("inputSaldoKemarin").value = data.saldoKemarin;
           if (data.saldoMasuk !== undefined) document.getElementById("inputSaldoMasuk").value = data.saldoMasuk;
+          if (typeof data.pemasukanTambahanAktif === "boolean") pemasukanTambahanAktif = data.pemasukanTambahanAktif;
+          if (Array.isArray(data.pemasukanTambahan)) {
+            listPemasukanTambahan = data.pemasukanTambahan.map(p => ({
+              nama: p && p.nama ? String(p.nama) : "",
+              nominal: parseInt(p && p.nominal, 10) || 0
+            }));
+          }
           if (data.fontDocx) document.getElementById("fontDocx").value = data.fontDocx;
           if (data.jabatanKiri) document.getElementById("jabatanKiri").value = data.jabatanKiri;
           if (data.namaKiri) document.getElementById("namaKiri").value = data.namaKiri;
@@ -1726,12 +1960,20 @@
         });
       }
 
-      // 1. Tabel Saldo & Pemasukan
+      // 1. Tabel Saldo & Pemasukan (termasuk pemasukan tambahan opsional)
+      const tambahanDocx = state.pemasukanTambahanAktif && state.pemasukanTambahan ? state.pemasukanTambahan : [];
       const rowsTabel1 = [
         createRow(`Sisa Saldo Bulan ${state.bulanKemarin} ${state.tahun}`, "=", "Rp.", formatRibuan(state.saldoKemarin), false, false),
-        createRow(`Saldo Masuk Bulan ${state.bulanSekarang}`, "=", "Rp.", formatRibuan(state.saldoMasuk), true, false),
-        createRow("Total", "=", "Rp.", formatRibuan(state.totalPemasukan), false, true),
+        createRow(`Saldo Masuk Bulan ${state.bulanSekarang}`, "=", "Rp.", formatRibuan(state.saldoMasuk), tambahanDocx.length === 0, false),
       ];
+      tambahanDocx.forEach((item, index) => {
+        rowsTabel1.push(
+          createRow(item.nama || "Pemasukan Tambahan", "=", "Rp.", formatRibuan(item.nominal), index === tambahanDocx.length - 1, false)
+        );
+      });
+      rowsTabel1.push(
+        createRow("Total", "=", "Rp.", formatRibuan(state.totalPemasukan), false, true)
+      );
 
       // 2. Tabel Daftar Pengeluaran
       const rowsTabel2 = [];
@@ -1984,6 +2226,7 @@
       initFontSize();
       loadFromLocalStorage();
       renderInputPengeluaran();
+      renderInputPemasukanTambahan();
       updateAll();
     });
   </script>
